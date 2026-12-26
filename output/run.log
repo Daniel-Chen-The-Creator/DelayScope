@@ -1,0 +1,39 @@
+Python 3.12.14 | requesting one numerical thread
+$ python3 -m unittest discover -v
+test_frame_edges (tests.test_core.DelayTests.test_frame_edges) ... ok
+test_gain_and_scale_invariance (tests.test_core.DelayTests.test_gain_and_scale_invariance) ... ok
+test_impulses_and_swap (tests.test_core.DelayTests.test_impulses_and_swap) ... ok
+test_invalid_frames (tests.test_core.DelayTests.test_invalid_frames) ... ok
+test_margin_and_echo (tests.test_core.DelayTests.test_margin_and_echo) ... ok
+test_no_circular_peak (tests.test_core.DelayTests.test_no_circular_peak) ... ok
+test_no_positive_overlap (tests.test_core.DelayTests.test_no_positive_overlap) ... ok
+test_no_truth_in_estimator_signatures (tests.test_core.DelayTests.test_no_truth_in_estimator_signatures) ... ok
+test_outside_window (tests.test_core.DelayTests.test_outside_window) ... ok
+test_random_full_and_limited_correlations (tests.test_core.DelayTests.test_random_full_and_limited_correlations) ... ok
+test_rate_and_window (tests.test_core.DelayTests.test_rate_and_window) ... ok
+test_tie_policy (tests.test_core.DelayTests.test_tie_policy) ... ok
+test_dropout_and_tone (tests.test_core.GeneratorTests.test_dropout_and_tone) ... ok
+test_linear_shift (tests.test_core.GeneratorTests.test_linear_shift) ... ok
+test_noise_and_reproducibility (tests.test_core.GeneratorTests.test_noise_and_reproducibility) ... ok
+test_dropouts_match_control (tests.test_study.StudyTests.test_dropouts_match_control) ... ok
+test_holdout_and_balance (tests.test_study.StudyTests.test_holdout_and_balance) ... ok
+test_invalid_denominator (tests.test_study.StudyTests.test_invalid_denominator) ... ok
+test_noiseless_echo_components (tests.test_study.StudyTests.test_noiseless_echo_components) ... ok
+test_pairs_across_scenes (tests.test_study.StudyTests.test_pairs_across_scenes) ... ok
+test_unlabeled_silence (tests.test_study.StudyTests.test_unlabeled_silence) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 0.131s
+
+OK
+exit=0
+$ python3 -m delayscope run --out output
+Running 24 conditions x 520 seeds x 2 methods
+Matched decisions for 12480 pairs. Measuring correlation time...
+Results in output
+exit=0
+$ python3 -m delayscope.audit output
+Verified 24960 estimates and 48 summaries.
+Verified 558 timing batches across 9 frame lengths.
+Verified four signal pairs against NumPy full correlation and checked artifact headers.
+exit=0

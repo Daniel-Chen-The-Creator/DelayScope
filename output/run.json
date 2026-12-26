@@ -1,0 +1,161 @@
+{
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "arch": "x86_64",
+  "system": "Linux",
+  "python": "3.12.14",
+  "numpy": "2.3.5",
+  "thread_env": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+    "BLIS_NUM_THREADS": "1"
+  },
+  "matplotlib": "3.10.8",
+  "sample_rate": 48000,
+  "length": 2048,
+  "max_lag": 32,
+  "tie_rtol": 1e-12,
+  "seeds": [
+    10000,
+    10519
+  ],
+  "conditions": [
+    {
+      "scene": "noise",
+      "snr_db": -10,
+      "echo_gain": ""
+    },
+    {
+      "scene": "noise",
+      "snr_db": -5,
+      "echo_gain": ""
+    },
+    {
+      "scene": "noise",
+      "snr_db": 0,
+      "echo_gain": ""
+    },
+    {
+      "scene": "noise",
+      "snr_db": 5,
+      "echo_gain": ""
+    },
+    {
+      "scene": "noise",
+      "snr_db": 10,
+      "echo_gain": ""
+    },
+    {
+      "scene": "noise",
+      "snr_db": 20,
+      "echo_gain": ""
+    },
+    {
+      "scene": "noise",
+      "snr_db": "clean",
+      "echo_gain": ""
+    },
+    {
+      "scene": "dropout",
+      "snr_db": -10,
+      "echo_gain": ""
+    },
+    {
+      "scene": "dropout",
+      "snr_db": -5,
+      "echo_gain": ""
+    },
+    {
+      "scene": "dropout",
+      "snr_db": 0,
+      "echo_gain": ""
+    },
+    {
+      "scene": "dropout",
+      "snr_db": 5,
+      "echo_gain": ""
+    },
+    {
+      "scene": "dropout",
+      "snr_db": 10,
+      "echo_gain": ""
+    },
+    {
+      "scene": "dropout",
+      "snr_db": 20,
+      "echo_gain": ""
+    },
+    {
+      "scene": "dropout",
+      "snr_db": "clean",
+      "echo_gain": ""
+    },
+    {
+      "scene": "tone",
+      "snr_db": 10,
+      "echo_gain": ""
+    },
+    {
+      "scene": "tone",
+      "snr_db": "clean",
+      "echo_gain": ""
+    },
+    {
+      "scene": "echo",
+      "snr_db": "clean",
+      "echo_gain": 0.0
+    },
+    {
+      "scene": "echo",
+      "snr_db": "clean",
+      "echo_gain": 0.5
+    },
+    {
+      "scene": "echo",
+      "snr_db": "clean",
+      "echo_gain": 0.9
+    },
+    {
+      "scene": "echo",
+      "snr_db": "clean",
+      "echo_gain": 1.0
+    },
+    {
+      "scene": "echo",
+      "snr_db": "clean",
+      "echo_gain": 1.1
+    },
+    {
+      "scene": "echo",
+      "snr_db": "clean",
+      "echo_gain": 1.5
+    },
+    {
+      "scene": "outside",
+      "snr_db": "clean",
+      "echo_gain": ""
+    },
+    {
+      "scene": "silence",
+      "snr_db": "clean",
+      "echo_gain": ""
+    }
+  ],
+  "pairs": 12480,
+  "first_noise_miss": {
+    "scene": "noise",
+    "snr_db": -10,
+    "echo_gain": "",
+    "seed": 10010,
+    "reference": -22,
+    "method": "direct",
+    "status": "ok",
+    "samples": 4,
+    "ms": 0.08333333333333333,
+    "margin": 0.368992439400307,
+    "tied_lags": "4",
+    "abs_error": 26
+  }
+}
