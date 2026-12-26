@@ -11,6 +11,8 @@ import sys
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("scratch/replay"))
+    parser.add_argument("--full", action="store_true",
+                        help="also check every follow-up choice against a separate implementation")
     args = parser.parse_args()
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -23,6 +25,8 @@ def main():
         ["-m", "delayscope", "run", "--out", str(out)],
         ["-m", "delayscope.audit", str(out)],
     ]
+    if args.full:
+        steps[-1].append("--full")
     with (out / "run.log").open("w", encoding="utf-8") as log:
         def record(line):
             print(line, flush=True)

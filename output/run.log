@@ -11,10 +11,45 @@ test_no_truth_in_estimator_signatures (tests.test_core.DelayTests.test_no_truth_
 test_outside_window (tests.test_core.DelayTests.test_outside_window) ... ok
 test_random_full_and_limited_correlations (tests.test_core.DelayTests.test_random_full_and_limited_correlations) ... ok
 test_rate_and_window (tests.test_core.DelayTests.test_rate_and_window) ... ok
+test_rate_conversion_uses_full_precision (tests.test_core.DelayTests.test_rate_conversion_uses_full_precision) ... ok
 test_tie_policy (tests.test_core.DelayTests.test_tie_policy) ... ok
 test_dropout_and_tone (tests.test_core.GeneratorTests.test_dropout_and_tone) ... ok
 test_linear_shift (tests.test_core.GeneratorTests.test_linear_shift) ... ok
 test_noise_and_reproducibility (tests.test_core.GeneratorTests.test_noise_and_reproducibility) ... ok
+test_average_curves_before_peak_selection (tests.test_detection.BlockTests.test_average_curves_before_peak_selection) ... ok
+test_incomplete_blocks (tests.test_detection.BlockTests.test_incomplete_blocks) ... ok
+test_negative_curve_is_included_in_mean (tests.test_detection.BlockTests.test_negative_curve_is_included_in_mean) ... ok
+test_shared_prefix_and_independent_new_frames (tests.test_detection.BlockTests.test_shared_prefix_and_independent_new_frames) ... ok
+test_ambiguity_and_ties (tests.test_detection.DecisionTests.test_ambiguity_and_ties) ... ok
+test_calibration_cannot_silently_move_to_another_window_or_length (tests.test_detection.DecisionTests.test_calibration_cannot_silently_move_to_another_window_or_length) ... ok
+test_conflict_between_arrival_and_largest_peak (tests.test_detection.DecisionTests.test_conflict_between_arrival_and_largest_peak) ... ok
+test_invalid_data_never_becomes_a_decision (tests.test_detection.DecisionTests.test_invalid_data_never_becomes_a_decision) ... ok
+test_local_peaks_edges_plateau_and_negative_bins (tests.test_detection.DecisionTests.test_local_peaks_edges_plateau_and_negative_bins) ... ok
+test_noncontiguous_inputs_and_one_bin (tests.test_detection.DecisionTests.test_noncontiguous_inputs_and_one_bin) ... ok
+test_public_signature_excludes_ground_truth (tests.test_detection.DecisionTests.test_public_signature_excludes_ground_truth) ... ok
+test_relative_threshold_changes_early_decision (tests.test_detection.DecisionTests.test_relative_threshold_changes_early_decision) ... ok
+test_signed_impulse_and_swap_every_policy (tests.test_detection.DecisionTests.test_signed_impulse_and_swap_every_policy) ... ok
+test_validation (tests.test_detection.DecisionTests.test_validation) ... ok
+test_weak_peak_with_high_margin_is_rejected (tests.test_detection.DecisionTests.test_weak_peak_with_high_margin_is_rejected) ... ok
+test_disjoint_calibration_development_and_evaluation (tests.test_detection.ProtocolTests.test_disjoint_calibration_development_and_evaluation) ... ok
+test_no_reference_and_outside_window (tests.test_detection.ProtocolTests.test_no_reference_and_outside_window) ... ok
+test_noise_calibration_against_independent_full_correlation (tests.test_detection.ProtocolTests.test_noise_calibration_against_independent_full_correlation) ... ok
+test_policy_denominators_and_paired_differences (tests.test_detection.ProtocolTests.test_policy_denominators_and_paired_differences) ... ok
+test_audit_rejects_lag_or_reference_tampering_even_at_zero (tests.test_pipeline.ExportTests.test_audit_rejects_lag_or_reference_tampering_even_at_zero) ... ok
+test_cli_invalid_combinations_stop_before_generating (tests.test_pipeline.ExportTests.test_cli_invalid_combinations_stop_before_generating) ... ok
+test_demo_block_export_and_reference (tests.test_pipeline.ExportTests.test_demo_block_export_and_reference) ... ok
+test_demo_silence_exports_null_values (tests.test_pipeline.ExportTests.test_demo_silence_exports_null_values) ... ok
+test_manifest_checks_only_generated_artifacts (tests.test_pipeline.ExportTests.test_manifest_checks_only_generated_artifacts) ... ok
+test_replay_prints_all_decisions_and_uses_the_case_seed_group (tests.test_pipeline.ExportTests.test_replay_prints_all_decisions_and_uses_the_case_seed_group) ... ok
+test_report_rejects_incomplete_duplicate_or_corrupted_records (tests.test_pipeline.ExportTests.test_report_rejects_incomplete_duplicate_or_corrupted_records) ... ok
+test_sweep_preserves_the_two_lag_scores (tests.test_pipeline.ExportTests.test_sweep_preserves_the_two_lag_scores) ... ok
+test_colored_calibration_has_its_own_draws_and_window (tests.test_pipeline.ExtendedDesignTests.test_colored_calibration_has_its_own_draws_and_window) ... ok
+test_colored_noise_reproduces_the_filter_and_snr (tests.test_pipeline.ExtendedDesignTests.test_colored_noise_reproduces_the_filter_and_snr) ... ok
+test_drift_moves_both_paths_and_preserves_seed_prefix (tests.test_pipeline.ExtendedDesignTests.test_drift_moves_both_paths_and_preserves_seed_prefix) ... ok
+test_independent_reference_handles_ties_weak_peaks_and_flat_channels (tests.test_pipeline.ExtendedDesignTests.test_independent_reference_handles_ties_weak_peaks_and_flat_channels) ... ok
+test_matched_no_echo_controls (tests.test_pipeline.ExtendedDesignTests.test_matched_no_echo_controls) ... ok
+test_reference_checks_a_block_with_different_amplitudes (tests.test_pipeline.ExtendedDesignTests.test_reference_checks_a_block_with_different_amplitudes) ... ok
+test_wilson_zero_all_and_midpoint (tests.test_pipeline.ExtendedDesignTests.test_wilson_zero_all_and_midpoint) ... ok
 test_dropouts_match_control (tests.test_study.StudyTests.test_dropouts_match_control) ... ok
 test_holdout_and_balance (tests.test_study.StudyTests.test_holdout_and_balance) ... ok
 test_invalid_denominator (tests.test_study.StudyTests.test_invalid_denominator) ... ok
@@ -23,17 +58,22 @@ test_pairs_across_scenes (tests.test_study.StudyTests.test_pairs_across_scenes) 
 test_unlabeled_silence (tests.test_study.StudyTests.test_unlabeled_silence) ... ok
 
 ----------------------------------------------------------------------
-Ran 21 tests in 0.131s
+Ran 56 tests in 3.191s
 
 OK
 exit=0
 $ python3 -m delayscope run --out output
-Running 24 conditions x 520 seeds x 2 methods
-Matched decisions for 12480 pairs. Measuring correlation time...
+Baseline: 24 conditions x 520 seeds x 2 methods
+Follow-up: 89 conditions x 520 seeds x 3 backends x 4 policies
+All matched. Benchmarking correlations...
+Rendering figures and one-page report...
 Results in output
 exit=0
-$ python3 -m delayscope.audit output
+$ python3 -m delayscope.audit output --full
 Verified 24960 estimates and 48 summaries.
-Verified 558 timing batches across 9 frame lengths.
+Verified 1209 batches across 13 frame/window combinations.
+Verified 46280 follow-up pairs, 356 policy rows and 1068 threshold rows.
+Rechecked 185120 decisions using full correlation. Maximum normalized peak difference 1.11e-15.
 Verified four signal pairs against NumPy full correlation and checked artifact headers.
+Verified 45 file checksums.
 exit=0

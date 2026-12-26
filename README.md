@@ -1,118 +1,92 @@
 # DelayScope
 
-A Python experiment comparing direct and FFT cross-correlation for two-channel delay estimation under noise, signal loss and echoes.
+Two-channel delay estimation in Python. Compare three ways to compute linear cross-correlation and four ways to decide which peak, if any, represents the first arrival.
 
-[中文快速上手](QUICKSTART.zh-CN.md) · [One-page report](output/pdf/DelayScope.pdf) · [Summary CSV](output/summary.csv) · [Run log](output/run.log)
+[One-page report](output/pdf/DelayScope.pdf) · [中文快速上手](QUICKSTART.zh-CN.md) · [Methods and data](docs/methods.md) · [Results](output/policies.csv) · [Verification log](output/run.log)
 
-**Can a clear peak point to the wrong arrival?** Yes. In a noise-free simulation with a direct path at +6 samples and a 1.5x echo at +22, both estimators chose +22 in all 520 trials. Their agreement verifies that they implemented the same peak search. It gives no guarantee that the largest peak comes from the first path.
+**More frames can make the wrong peak clearer.** In synthetic broadband signals at −10 dB, an echo arrived 16 samples after the direct path at 1.5 times its amplitude. Averaging eight frames made the echo the largest peak in 516 of 520 trials. A rule that looks for an earlier, sufficiently strong peak found the first arrival in 514. The trade-off was 341.3 ms of signal and an assumption that both delays stayed fixed.
 
-![The two echo peaks and path choices across gains](output/figures/echo.png)
+![Exact first-arrival counts for two peak rules using 1, 4 and 8 frames with and without a stronger echo](output/figures/averaging.png)
 
-## Run locally
+## Try it
 
-Use Python 3.10 or newer with NumPy and Matplotlib. The recorded run used Python 3.12.14, NumPy 2.3.5 and Matplotlib 3.10.8 on Linux x86_64. The commands below work in a macOS or Linux shell from the project root. Native macOS execution remains unverified.
+Use Python 3.10+ and a macOS or Linux shell from this directory. After installing NumPy and Matplotlib, all experiments run offline, without hardware, a display or a GPU.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r requirements.txt
-python3 -m delayscope demo --delay 12
-python3 reproduce.py
+python3 -m delayscope demo --delay 6 --echo-delay 22 --echo-gain 1.5 --out scratch/echo
 ```
 
-The demo prints each method's signed delay, milliseconds, peak margin and tied lags. The full run needs no display, downloads, devices or GPU after installation. It requests one numerical thread and writes to `scratch/replay/`, preserving the supplied `output/` baseline. Use a fresh `--out` directory to keep each run. Files with matching generated names in the chosen directory are replaced.
+Open [the example of a stronger echo](output/figures/echo.png) or inspect your own `scratch/echo/demo.png`. For this clean example the strongest peak is at **+22 samples**. Both early-peak rules select **+6**. The sign means that channel y arrives later than x. At 48 kHz, 12 samples equal 0.25 ms.
 
-| Task | Command |
+| Question | Command |
 |---|---|
-| Run acceptance tests | `python3 -m unittest discover -v` |
-| Replay the first full-frame noise miss | `python3 -m delayscope demo --seed 10010 --delay -22 --snr -10 --out scratch/miss` |
-| Explore a stronger echo | `python3 -m delayscope demo --seed 7 --delay 6 --echo-delay 22 --echo-gain 1.1 --out scratch/echo` |
-| Inspect tone ambiguity | `python3 -m delayscope demo --tone --delay -32 --seed 10000 --out scratch/tone` |
-| Remove most of channel y | `python3 -m delayscope demo --dropout --snr -5 --delay 12 --out scratch/gap` |
-| Run the study alone | `python3 -m delayscope run --out scratch/study` |
-| Audit the supplied files | `python3 -m delayscope.audit output` |
-| Repeat the whole pipeline with single-thread settings | `python3 reproduce.py --out scratch/second` |
+| When does the echo win? | `python3 -m delayscope sweep --seed 7 --out scratch/sweep` |
+| Can noise alone produce a peak? | `python3 -m delayscope demo --null colored --seed 70007` |
+| What if the noise model matches? | `python3 -m delayscope demo --null colored --seed 70007 --calibration colored` |
+| Which peak wins in one recorded trial? | `python3 -m delayscope replay block_echo_-10dB_g1.5_d16_k8 --seed 60000 --out scratch/replay-one` |
+| How does a moving path change the estimate? | `python3 -m delayscope demo --delay 6 --echo-gain 1.5 --snr -10 --frames 8 --drift 1` |
+| How can I redraw just the PDF? | `python3 -m delayscope report --data output/policies.csv --out scratch/brief.pdf` |
 
-## Measurement
+`demo` and `replay` print all four decisions after comparing the three correlation implementations. Add `--policy strongest` or `--policy guarded` to choose which decision appears in an optional plot. `--out` also saves the samples, correlation curves and a `demo.json` record of the options, calibration and decisions. Use `python3 -m delayscope demo --help` for all options.
 
-The default frame has 2,048 real float64 samples at 48,000 Hz. For an integer delay d, the generator copies overlapping slices to build `y[n] = x[n-d]`, filling everything outside the original frame with zeros. A positive delay means y is later. At this rate, **12 samples = 0.25 ms**.
+## What changes the answer?
+
+The direct loop, vectorized direct method and zero-padded FFT compute the same signed correlation over lags −32 through +32. All three agreed on the decisions across **46,280** follow-up observations. The peak rule changes what the measurement means.
+
+| Rule | Decision |
+|---|---|
+| `strongest` | Take the largest positive correlation, breaking ties toward zero. |
+| `gated` | Keep that peak only if it exceeds a cutoff fitted to independent noise. |
+| `half` | Take the earliest positive local peak at least half as high as the largest. |
+| `guarded` | Reject ambiguous or weak evidence. Choose the earliest peak above the noise and relative thresholds. |
+
+Each cell below gives **exact hits out of 520** for matched trials at −10 dB. The two paths share a fixed delay within each trial. The no-echo control uses the same first delay, source and random draws.
+
+| Frames | Signal duration | No echo, strongest | No echo, guarded | 1.5× echo, strongest | 1.5× echo, guarded |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 42.7 ms | 482 | 327 | 92 | 42 |
+| 4 | 170.7 ms | 520 | 517 | 28 | 406 |
+| 8 | 341.3 ms | 520 | 516 | 4 | 514 |
+
+With a single frame and an echo, the guarded rule declined 311 trials and got only 42 right. With eight frames it returned all 520 estimates, selecting the echo four times and an earlier spurious peak twice. On the no-echo control the strongest rule had the most hits at every duration. [Inspect all paired decisions](output/decisions/block_echo.csv).
+
+**Coverage matters.** On a separate single-path holdout at −10 dB, the guarded rule got 339 of 340 returned estimates right. It declined 180 trials. Its overall hit rate was 339/520 (65.2%), compared with 494/520 (95.0%) for the strongest rule. [See the error tails](output/figures/selection.png).
+
+**Calibration matters.** In 520 pairs of unrelated colored noise, the strongest-peak gate accepted 292 pairs with a white-noise cutoff and 3 with a colored-noise cutoff. In the same background with a shared signal at −10 dB, changing the cutoff reduced exact hits from 270 to 29. Both comparisons used fresh evaluation seeds. [See the trade-off](output/figures/rejection.png).
+
+## Use the estimator
 
 ```python
-from delayscope import estimate_direct, estimate_fft
+from delayscope import Detector, calibrate, estimate_fft
 from delayscope.signals import recording
 
-x, y = recording(seed=7, delay=12)
-for estimate in (estimate_direct, estimate_fft):
-    result = estimate(x, y, sample_rate=48_000, max_lag=32)
-    print(result.status, result.samples, result.milliseconds, result.margin)
+x, y = recording(seed=7, delay=6, echo_gain=1.5, echo_delay=22)
+baseline = estimate_fft(x, y)
+detector = Detector(calibrate(), backend="fast")
+decision = detector(x, y, sample_rate=48_000, max_lag=32)
+print(baseline.samples, decision.guarded.samples, decision.guarded.status)
 ```
 
-Both paths search the largest signed positive value of `R[k] = sum_n x[n] y[n+k]` over all 65 integer lags from -32 to +32, including both endpoints. The estimators accept only samples, rate and symmetric window size. The evaluator uses the reference separately when calculating error.
+Reuse a calibrated detector for the same frame length, window and frame count. A returned lag of zero is valid. If the status is anything other than `ok`, the lag and time are `None`. The estimator never receives the seed, path delays or scenario. [Read the equations, tie rules and API contracts](docs/methods.md).
 
-- **Direct** takes a dot product of the overlapping slices for each requested lag.
-- **FFT** uses `irfft(conj(rfft(x, L)) * rfft(y, L), L)` with L the next power of two covering at least `2N - 1` points. At N = 2,048, L = 4,096. Negative lags are indexed from the padded result's tail.
-- **Scaling** is constant across lags. Each estimator divides each channel by its maximum absolute value to prevent overflow. There is no mean subtraction, taper, overlap correction or per-lag normalization. The public `correlate_direct` and `correlate_fft` functions return lags and raw sums. Figures divide the sums by the product of the full-frame norms for display.
-- **Ties** include all values within `1e-12 * norm(x) * norm(y)` of the maximum. Pick the smallest absolute lag, then the smaller signed lag. Swapping channels reverses a unique peak. A symmetric tie can break this sign symmetry.
-- **Validity** requires equal-length, finite, real 1-D inputs, a positive rate and a window smaller than the frame. Empty, silent or constant channels and peaks no higher than the numerical tolerance produce a status with no time or lag. A genuine zero delay remains valid. The raw correlation functions raise `ValueError` on malformed input.
-- **Peak margin** is `(p1 - max(0, p2)) / p1`, where p2 is the second-largest bin, including adjacent bins. Ties score zero. A one-bin search has no margin. A high margin measures separation only. Noise, interfering paths, DC offsets and out-of-window delays can produce misleading peaks. Inverted polarity is outside this positive-peak model.
+## Reproduce and verify
 
-![Two waveforms and their positive lag](output/figures/waveforms.png)
+```sh
+python3 -m unittest discover -v
+python3 -m delayscope.audit output
+python3 reproduce.py --full
+```
 
-## Experimental design
+The last command runs tests, both studies, timing, figures, PDF export and a separate audit. With `--full`, the audit uses NumPy full correlation and an [independent peak picker](delayscope/reference.py) to check all 185,120 follow-up decisions. Omit the flag for the faster audit. It requests one numerical thread and writes commands and exit statuses to `scratch/replay/run.log`. The supplied `output/` is preserved. Use a new `--out` directory to keep multiple runs. Generated files with matching names in the target directory are replaced.
 
-Development examples and timing use seeds 0–31. Fixed evaluation seeds 10,000–10,519 provide 520 trials per condition. No model fitting or performance-based threshold selection is involved. The initial dropout comparison used clean and -5 dB pairs. After inspecting that comparison, we extended it to every SNR using the same held-out recordings. The extra dropout comparisons are exploratory. No estimator rule changed.
+- [Original results](output/summary.csv) and [raw trials](output/trials.csv) cover 12,480 original pairs. They remain separate from the new [rule comparisons](output/policies.csv) and [per-trial files](output/decisions/).
+- [Calibration maxima](output/calibration.csv), [threshold sweeps](output/thresholds.csv) and [run metadata](output/run.json) document each comparison. [Checksums](output/checksums.sha256) cover the generated data, figures, metadata and PDF.
+- [Timing medians and quartiles](output/benchmark.csv) and [batch times](output/timings.csv) cover nine frame lengths and five search widths. [The timing figure](output/figures/timing.png) shows where the relative cost changes. Duration of the input signal and CPU time are separate quantities.
+- [Study protocol](docs/methods.md) explains seed reuse, negative controls, denominators, timing scope and the original failure cases. [Tests](tests/) and [audit code](delayscope/audit.py) run locally.
 
-For each paired comparison, both methods receive the exact same arrays. Different settings reuse seed identities to isolate changes, so 12,480 pairs across 24 settings are **not** 12,480 independent seeds. The single-path delay cycles through -32 to +32 eight times. Echo and out-of-window controls use fixed reference delays. Independent NumPy `SeedSequence.spawn` streams generate the source and two noise draws.
+The recorded run used Python 3.12.14, NumPy 2.3.5 and Matplotlib 3.10.8 on Linux x86_64. Linux runs with Python 3.10 and 3.13 produced the same policy counts. Native macOS execution remains unverified. CPU timings, fonts and last-bit floating-point values can vary by system.
 
-| Condition | Controlled change |
-|---|---|
-| Broadband | Standard Gaussian source with independent Gaussian draws on x and y at -10, -5, 0, 5, 10, 20 dB and clean |
-| Dropout | Same seven pairs per seed, with y[102:1946] set to zero after noise injection. Only 204 samples remain available |
-| Tone | A 4 kHz sinusoid with random phase, clean and at 10 dB |
-| Echo | Clean broadband with `y = shift(x, 6) + gain * shift(x, 22)`. Gains 0, 0.5, 0.9, 1, 1.1 and 1.5. The first path is the reference |
-| Outside | Clean broadband with true lag +42, ten samples beyond the positive search boundary |
-| Silence | Both channels zero, no reference |
-
-**SNR** uses `10 log10(mean(s²) / mean(noise²))` separately for each channel. Power is the mean square over the whole clean frame, including shifted zeros, before dropout. The Gaussian draw is rescaled to the requested realized frame power. Clean trials add no noise.
-
-**Denominators.** Validity uses all trials. Exact and within-one rates divide by all labeled trials, so invalid labeled trials count as misses. Mean, median and linear-interpolated P95 absolute errors use valid labeled estimates only, in samples. Blank fields denote undefined values, including hit rates for unlabeled silence. The median margin uses valid estimates that have a runner-up.
-
-## Observations from the supplied run
-
-Both implementations agreed on status, lag and tied winners for every pair. The following rows apply to either method.
-
-| Condition | Valid | Exact | Within 1 | Median | P95 |
-|---|---:|---:|---:|---:|---:|
-| Broadband, -10 dB | 520 | 502 | 502 | 0 | 0 |
-| Broadband, -5 dB through clean, each | 520 | 520 | 520 | 0 | 0 |
-| Dropout, -10 dB | 520 | 79 | 92 | 16 | 48.05 |
-| Dropout, -5 dB | 520 | 430 | 434 | 0 | 32.05 |
-| Tone, clean | 520 | 184 | 184 | 12 | 24 |
-| Tone, 10 dB | 520 | 273 | 273 | 0 | 24 |
-| Echo, gain 1.5 | 520 | 0 | 0 | 16 | 16 |
-| Reference +42 | 520 | 0 | 0 | 41.5 | 71 |
-| Silence | 0 | n/a | n/a | n/a | n/a |
-
-**Noise and missing data.** At -10 dB, fewer than 5% of full frames missed, leaving P95 at zero even though individual errors reached 56 samples. The mean absolute error was 0.94 samples. The blackout left less shared signal to accumulate coherently. Mean error rose to 18.41 samples. In [seed 10010](output/figures/failure.png), the strongest peak was +4 instead of -22 despite a 36.9% margin.
-
-![Effect of SNR and blackout on exact hits and mean absolute error](output/figures/noise.png)
-
-**Periodic ambiguity.** The 4 kHz tone repeats every 12 samples. Shifts separated by one period can line up over the same active part of the frame. In 336 clean trials there were multiple winners, and choosing the one nearest zero missed the reference by 12 or 24 samples. At 10 dB the draws sometimes broke a tie in favor of the reference. This result depends on the finite frame and tie policy and does not show that noise generally improves timing. [Inspect the periodic peaks](output/figures/tone.png).
-
-**Echoes and window limits.** Equal gains yielded +6 in these trials. The earlier copy retains more samples after zero filling and its peak has a small advantage in these frames. At gains 1.1 and 1.5 the winner switched to +22 every time, yielding a 16-sample error (0.333 ms). A lag of +42 cannot be returned from this search. All 520 broadband +42 trials produced misleading in-window peaks, whereas a single impulse with no in-window overlap can return invalid.
-
-These are synthetic integer shifts only. The experiment measures neither radio observations, source direction nor hardware calibration. It omits clock drift, fractional delays, colored noise and physical sensor response.
-
-## Timing
-
-[View the timing curve](output/figures/timing.png) or [all nine lengths and FFT sizes](output/benchmark.csv). On the recorded Intel Xeon Platinum 8573C Linux VM, each method ran eight warm-ups followed by 31 batches of ten calls, alternating order between batches. Reported times are medians of batch time divided by ten. They include input checks, lag construction and output extraction, excluding generation, peak picking, scoring and plotting.
-
-Direct work covers 65 lags, roughly O(65N), with a Python loop over dot products. FFT work covers the padded correlation, roughly O(L log L), before cropping. Performance depends on frame size, padding, library and host load. The recorded FFT was faster at 128 samples and direct was faster at 32,768. Differences near 2,048 can change sign between runs. Timings carry no accuracy information.
-
-## Files and verification
-
-- [Estimator](delayscope/core.py), [generator](delayscope/signals.py), [study](delayscope/study.py), [benchmark](delayscope/benchmark.py), [plots](delayscope/plots.py) and [report source](delayscope/report.py).
-- [Acceptance tests](tests/test_core.py) compare float64 sums at every requested lag with NumPy full correlation and with each other at `atol=rtol=1e-12` on fixed small frames, including non-powers of two. [Study tests](tests/test_study.py) check pairing, balance and denominators.
-- [Raw estimates](output/trials.csv) contain method, seed, condition, reference, status, samples, milliseconds, peak margin, tied lags and error. [Summary](output/summary.csv) stores rates as fractions. [Timing batches](output/timings.csv) store elapsed nanoseconds. [Metadata](output/run.json) records the system, numerical versions, seed range and first full-frame miss.
-- The four example plots have matching `*_xy.csv` frames and `*.csv` lag sums in [figures](output/figures/). Other pairs can be regenerated from the seed and condition via `make_trial`. [Audit code](delayscope/audit.py) recalculates summaries and medians and checks the saved lag curves against full correlation.
-- [Follow-up experiment](QUICKSTART.zh-CN.md#个人实验) shows how to vary the echo amplitude near the switch point. This project was developed with AI assistance.
+DelayScope uses synthetic integer delays. It does not measure physical hardware, source direction or radio observations. Development and analysis used AI assistance.

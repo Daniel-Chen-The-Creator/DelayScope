@@ -10,8 +10,8 @@ from time import perf_counter_ns
 
 import numpy as np
 
-from .core import MAX_LAG, correlate_direct, correlate_fft, fft_length
-from .signals import recording
+from .core import MAX_LAG, correlate_direct, correlate_fast, correlate_fft, fft_length
+from .signals import FRAME, recording
 from .study import write_csv
 
 LENGTHS = (128, 512, 1024, 2048, 3000, 4096, 8192, 16384, 32768)
@@ -41,30 +41,40 @@ def machine():
                     "VECLIB_MAXIMUM_THREADS", "BLIS_NUM_THREADS")})
 
 
+WINDOWS = (8, MAX_LAG, 128, 512, 1024)
+BACKENDS = {"direct": correlate_direct, "fft": correlate_fft, "fast": correlate_fast}
+CASES = [(n, MAX_LAG) for n in LENGTHS] + [(FRAME, w) for w in WINDOWS if w != MAX_LAG]
+
+
 def run_benchmark(out):
+    """Compare all implementations with identical validation, input and lag selection."""
     out.mkdir(parents=True, exist_ok=True)
     timings, summary = [], []
-    funcs = (("direct", correlate_direct), ("fft", correlate_fft))
-    for n in LENGTHS:
-        x, y = recording(27, 12, length=n)
-        np.testing.assert_allclose(correlate_direct(x, y)[1], correlate_fft(x, y)[1],
-                                   atol=1e-9, rtol=1e-12)
+    funcs = list(BACKENDS.items())
+    for n, w in CASES:
+        x, y = recording(27, min(12, w), length=n)
+        expected = correlate_direct(x, y, w)[1]
         for _, fn in funcs:
+            np.testing.assert_allclose(fn(x, y, w)[1], expected, atol=1e-9, rtol=1e-12)
             for _ in range(WARMUP):
-                fn(x, y)
-        values = {name: [] for name, _ in funcs}
-        common = dict(length=n, lag_count=2 * MAX_LAG + 1, fft_length=fft_length(n))
+                fn(x, y, w)
+        values = {name: [] for name in BACKENDS}
+        common = dict(length=n, max_lag=w, lag_count=2 * w + 1, fft_length=fft_length(n))
         for i in range(REPEATS):
-            for name, fn in (funcs if i % 2 == 0 else funcs[::-1]):
+            offset = i % len(funcs)
+            for order, (name, fn) in enumerate(funcs[offset:] + funcs[:offset]):
                 start = perf_counter_ns()
                 for _ in range(BATCH):
-                    fn(x, y)
+                    fn(x, y, w)
                 elapsed = perf_counter_ns() - start
                 values[name].append(elapsed / (BATCH * 1000))
-                timings.append(dict(**common, method=name, repeat=i, calls=BATCH,
-                                    elapsed_ns=elapsed))
-        summary.append(dict(**common, warmup=WARMUP, batches=REPEATS, calls_per_batch=BATCH,
-                            direct_us=median(values["direct"]), fft_us=median(values["fft"])))
+                timings.append(dict(**common, method=name, repeat=i, position=order,
+                                    calls=BATCH, elapsed_ns=elapsed))
+        row = dict(**common, warmup=WARMUP, batches=REPEATS, calls_per_batch=BATCH)
+        for name, times in values.items():
+            row[name + "_us"] = median(times)
+            row[name + "_q25_us"], row[name + "_q75_us"] = np.percentile(times, [25, 75])
+        summary.append(row)
     write_csv(out / "timings.csv", timings)
     write_csv(out / "benchmark.csv", summary)
     return summary

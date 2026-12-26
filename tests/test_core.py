@@ -4,12 +4,13 @@ import unittest
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 
-from delayscope import correlate_direct, correlate_fft, estimate_direct, estimate_fft
+from delayscope import (correlate_direct, correlate_fast, correlate_fft,
+                        estimate_direct, estimate_fast, estimate_fft)
 from delayscope.core import fft_length
 from delayscope.signals import recording, shift
 
-METHODS = (estimate_direct, estimate_fft)
-CORRELATIONS = (correlate_direct, correlate_fft)
+METHODS = (estimate_direct, estimate_fft, estimate_fast)
+CORRELATIONS = (correlate_direct, correlate_fft, correlate_fast)
 
 
 class DelayTests(unittest.TestCase):
@@ -41,9 +42,12 @@ class DelayTests(unittest.TestCase):
                 with self.subTest(n=n, window=w):
                     k, direct = correlate_direct(x, y, w)
                     k_fft, fft = correlate_fft(x, y, w)
+                    k_fast, fast = correlate_fast(x, y, w)
                     expected = np.correlate(y, x, "full")[n - 1 - w:n + w]
                     assert_array_equal(k, np.arange(-w, w + 1))
                     assert_array_equal(k_fft, k)
+                    assert_array_equal(k_fast, k)
+                    assert_allclose(fast, expected, rtol=1e-12, atol=1e-12)
                     for a, b in ((direct, fft), (direct, expected), (fft, expected)):
                         assert_allclose(a, b, rtol=1e-12, atol=1e-12)
 
@@ -100,11 +104,18 @@ class DelayTests(unittest.TestCase):
         x, y = recording(3, 12)
         for method in METHODS:
             self.assertEqual(method(x, y, 24_000).milliseconds, 0.5)
-            for rate in (-1, 0, np.inf, np.nan, "bad", True):
+            for rate in (-1, 0, np.inf, np.nan, "bad", True, 5e-324, 10**400):
                 self.assertEqual(method(x, y, rate).status, "invalid_rate")
             for w in (-1, 1.5, len(x), True):
                 self.assertEqual(method(x, y, max_lag=w).status, "invalid_window")
             self.assertIsNone(method(x, x, max_lag=0).margin)
+
+    def test_rate_conversion_uses_full_precision(self):
+        x, y = recording(9, 14)
+        for method in METHODS:
+            ms = method(x, y, np.float32(48_000)).milliseconds
+            self.assertIsInstance(ms, float)
+            self.assertEqual(ms, 14 / 48)
 
     def test_tie_policy(self):
         x = np.zeros(77)
@@ -153,7 +164,7 @@ class GeneratorTests(unittest.TestCase):
             noisy = recording(8, 6, snr_db=db)
             assert_array_equal(noisy, recording(8, 6, snr_db=db))
             noises = np.subtract(noisy, clean)
-            for signal, noise in zip(clean, noises):
+            for signal, noise in zip(clean, noises, strict=True):
                 measured = 10 * np.log10(np.mean(signal**2) / np.mean(noise**2))
                 self.assertAlmostEqual(db, measured, places=10)
             self.assertLess(abs(np.corrcoef(noises)[0, 1]), 0.1)

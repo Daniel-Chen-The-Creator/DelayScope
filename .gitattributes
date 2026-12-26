@@ -1,0 +1,6 @@
+# Generated CSVs retain their recorded byte representation across checkouts.
+output/** -text
+*.png binary
+*.pdf binary
+*.py text eol=lf
+*.md text eol=lf

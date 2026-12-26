@@ -86,8 +86,10 @@ def summarize(rows):
 
 
 def write_csv(path, rows):
+    # Preserve the original v1 CSV byte format for exact replay comparisons.
+    end = "\r\n" if path.name in ("trials.csv", "summary.csv") else "\n"
     with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=rows[0].keys())
+        writer = csv.DictWriter(file, fieldnames=rows[0].keys(), lineterminator=end)
         writer.writeheader()
         writer.writerows(rows)
 
